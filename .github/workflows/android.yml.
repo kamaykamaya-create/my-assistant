@@ -6,8 +6,29 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: build
     steps:
       - uses: actions/checkout@v4
+      - name: Ekstrak zip proyek
+        working-directory: .
+        run: |
+          Z=$(find . -maxdepth 3 -iname '*.zip' -not -path './.git/*' -not -path './build/*' | head -1)
+          mkdir -p build
+          if [ -n "$Z" ]; then
+            echo "Memakai zip: $Z"
+            rm -rf /tmp/ex && mkdir -p /tmp/ex
+            unzip -q -o "$Z" -d /tmp/ex
+            P=$(find /tmp/ex -name package.json -not -path '*/node_modules/*' | head -1)
+            test -n "$P" || { echo "package.json tidak ada di dalam zip"; exit 1; }
+            cp -a "$(dirname "$P")/." build/
+          else
+            echo "Zip tidak ada, memakai isi repository"
+            rsync -a --exclude build --exclude .git ./ build/
+          fi
+          test -f build/package.json || { echo "package.json tidak ditemukan"; exit 1; }
+          ls -la build
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -55,4 +76,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: My-Assistant-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: build/android/app/build/outputs/apk/debug/app-debug.apk
